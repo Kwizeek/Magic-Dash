@@ -129,3 +129,20 @@ h1{letter-spacing:-.022em}
  .card small{font-size:11px}
 }
 
+
+#more{margin:8px auto 0;height:34px;font-size:14px}
+#deck:not(.expanded) .card:nth-child(n+4){display:none}
+#deck .card:nth-child(n+4){min-height:92px}
+#deck .card:nth-child(n+4) .icon{width:56px}
+#assign button{text-align:left;gap:4px;padding:8px;font-size:13px}
+#assign button small{text-align:right;max-width:44%;font-size:12px}
+#assign button.on{background:#43304c}
+aside{scrollbar-color:#675282 transparent}
+#guide details{margin-top:16px;color:var(--dim)}
+#guide summary{color:var(--gold);cursor:pointer}#signs div{margin:8px 0;font-size:14px}
+@media(max-width:730px){
+ #assign button{text-align:center;padding:5px;font-size:12px;overflow-wrap:anywhere}
+ #deck .card:nth-child(n+4) small{display:block;font-size:11px}
+ #deck .card:nth-child(n+4) .icon{width:44px}
+ #assign{grid-template-columns:repeat(3,minmax(0,1fr))}
+}

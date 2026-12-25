@@ -1,12 +1,14 @@
 import {spells,schools,colors,book,describe,seconds,castSpell,fresh} from './spells.mjs'
 const $=id=>document.getElementById(id),video=document.querySelector('video')
-const gestures=['Кулак','Знак V','Ладонь']
-let deck=['fire','ice','guard'],selected=deck[0],ready=0,lastWait=0,training=false,legacy=false
+import {gestures,symbols,hints,initial,detect,gate} from './gestures.mjs'
+let deck=[...initial],selected=deck[0],ready=0,lastWait=0,training=false,legacy=false
 let socket,me,target,players=[],winner,stream,model,loading
 const effects=[]
 try{
  const saved=JSON.parse(localStorage.getItem('magic-deck'))
- if(Array.isArray(saved)&&saved.length===3&&new Set(saved).size===3&&saved.every(id=>book.has(id)))deck=saved
+ if(Array.isArray(saved)&&[3,13].includes(saved.length)&&new Set(saved).size===saved.length&&saved.every(id=>book.has(id))){
+  deck=[...new Set([...saved,...initial,...book.keys()])].slice(0,13)
+ }
 }catch{}
 for(let i=0;i<155;i++){
  const star=document.createElement('i')
@@ -26,20 +28,26 @@ function icon(s){
  }[s.id]
  return '<span class="icon" style="--tone:'+tone+';background:radial-gradient('+tone+'55,#0c0718 72%)"><svg viewBox="0 0 100 100" style="filter:drop-shadow(0 0 5px '+tone+')"><path stroke-linejoin="round" stroke-width="4" stroke="'+tone+'" fill="'+(s.id==='ice'?'none':tone+'80')+'" d="'+path+'"/></svg></span>'
 }
+$('more').onclick=()=>{
+ const open=$('deck').classList.toggle('expanded')
+ $('more').textContent=open?'Свернуть жесты ↑':'Ещё 10 жестов ↓'
+ $('more').setAttribute('aria-expanded',String(open))
+}
 function drawDeck(){
  $('deck').innerHTML=deck.map((id,i)=>{
   const s=book.get(id)
-  return '<button class="card" style="--tone:'+colors[s.school]+'" title="'+describe(s)+' · '+seconds(s.cd)+'">'+icon(s)+'<span><small>'+ (i+1)+'　'+gestures[i]+'</small><strong>'+s.name+'</strong><span class="meta">'+schools[s.school]+'　·　'+seconds(s.cd)+'</span></span><time></time></button>'
+  return '<button class="card" style="--tone:'+colors[s.school]+'" title="'+hints[i]+' · '+describe(s)+' · '+seconds(s.cd)+'">'+icon(s)+'<span><small>'+ (i<3?i+1:symbols[i])+'　'+gestures[i]+'</small><strong>'+s.name+'</strong><span class="meta">'+schools[s.school]+'　·　'+seconds(s.cd)+'</span></span><time></time></button>'
  }).join('')
  Array.from($('deck').children).forEach((btn,i)=>btn.onclick=()=>me==null?openLibrary(i):use(i))
 }
 drawDeck()
+$('signs').innerHTML=gestures.map((g,i)=>'<div><b>'+symbols[i]+' '+g+'</b> · '+hints[i]+'</div>').join('')
 schools.forEach((name,i)=>$('school').add(new Option(name,i)))
 function detail(){
  const s=book.get(selected)
  $('detail').style.setProperty('--tone',colors[s.school])
  $('detail').innerHTML=icon(s)+'<small>'+schools[s.school]+'　·　'+seconds(s.cd)+'</small><h3>'+s.name+'</h3><p>'+describe(s)+'</p>'
- $('assign').innerHTML=deck.map((id,i)=>'<button class="'+(selected===id?'on':'')+'">'+(selected===id?'✓ ':'')+gestures[i]+'<small>'+book.get(id).name+'</small></button>').join('')
+ $('assign').innerHTML=deck.map((id,i)=>'<button title="'+hints[i]+'" class="'+(selected===id?'on':'')+'">'+'<span>'+symbols[i]+' '+gestures[i]+'</span><small>'+book.get(id).name+'</small></button>').join('')
  Array.from($('assign').children).forEach((btn,i)=>btn.onclick=()=>{
   const prev=deck.indexOf(selected)
   if(prev>=0)deck[prev]=deck[i]
@@ -71,6 +79,7 @@ function openLibrary(i=0){
  selected=deck[i]
  $('search').value=$('school').value=''
  list();detail();$('library').showModal()
+ $('assign').children[i].scrollIntoView({block:'nearest'})
  $('list').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
 }
 $('openBook').onclick=$('change').onclick=()=>openLibrary()
@@ -120,7 +129,7 @@ function enterRoom(id,code){
  $('tip').textContent=legacy?'Старый сервер · доступны только 3 базовых заклинания. Обновите сервер.':'Нажми карту или клавишу 1, 2, 3. Для жестов включи камеру.'
  $('status').textContent='Камера выключена'
  if(legacy){
-  deck=['fire','ice','guard'];drawDeck()
+  $('more').hidden=true;deck=['fire','ice','guard'];drawDeck()
   $('change').disabled=$('openBook').disabled=true
   $('library').close()
  }
@@ -244,6 +253,7 @@ $('enter').onsubmit=e=>{e.preventDefault();connect(false)}
 $('leave').onclick=()=>{stopCamera();location.reload()}
 $('reset').onclick=()=>training?practice():send({reset:true})
 function stopCamera(){
+ trigger=gate()
  stream?.getTracks().forEach(t=>t.stop());stream=video.srcObject=null
  $('camera').textContent='Включить камеру'
  $('status').textContent='Камера выключена'
@@ -259,14 +269,14 @@ $('camera').onclick=async()=>{
   loading=true;$('status').textContent='Загрузка жестов…'
   try{
    const {FilesetResolver,GestureRecognizer}=await import('./vision.mjs')
-   model=await GestureRecognizer.createFromOptions(await FilesetResolver.forVisionTasks(new URL('./wasm',location.href).href),{baseOptions:{modelAssetPath:'./gesture.task'},runningMode:'VIDEO'})
+   model=await GestureRecognizer.createFromOptions(await FilesetResolver.forVisionTasks(new URL('./wasm',location.href).href),{baseOptions:{modelAssetPath:'./gesture.task'},runningMode:'VIDEO',numHands:2})
   }catch(e){console.error(e);$('status').textContent='Жесты недоступны. Играй кнопками.'}
   loading=false
  }
 }
 const capture=document.createElement('canvas')
 capture.width=400
-let last,count=0,armed=true
+let trigger=gate()
 setInterval(()=>{
  if(!stream||video.readyState<2)return
  if(me!=null&&(training||socket?.readyState===1&&socket.bufferedAmount<100000)){
@@ -280,14 +290,12 @@ setInterval(()=>{
   },'image/jpeg',.65)
  }
  if(!model)return
- const g=model.recognizeForVideo(video,performance.now()).gestures[0]?.[0]
- const cast=g?.score>.62?({Closed_Fist:0,Victory:1,Open_Palm:2})[g.categoryName]:undefined
- count=last===cast?count+1:1;last=cast
- if(count>=3){
-  if(cast==null)armed=true
-  else if(armed){use(cast);armed=false}
- }
- $('status').textContent='Жесты активны · '+(cast!=null?gestures[cast]+' → '+book.get(deck[cast]).name:'покажи руку')
+ const now=performance.now()
+ const result=model.recognizeForVideo(video,now)
+ const id=detect(result,video.videoWidth/video.videoHeight)
+ const cast=id!=null&&id<deck.length?id:undefined
+ if(trigger(cast,result.landmarks.length,now))use(cast)
+ $('status').textContent=cast!=null?symbols[cast]+' '+gestures[cast]+' → '+book.get(deck[cast]).name:'Покажи жест на полсекунды, затем опусти руки'
 },115)
 const canvas=$('fx'),ctx=canvas.getContext('2d')
 function animate(now){

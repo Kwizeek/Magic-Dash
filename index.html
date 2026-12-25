@@ -1,13 +1,53 @@
-<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Magic Duel</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#241b44,transparent 65%),#090917;color:#f4f1ff;font:16px 'Segoe UI',sans-serif}main{margin:auto;width:min(1100px,95vw);padding:2vh 0}
-header,footer,section{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font:32px Georgia;margin:0 auto 0 0;color:#ffddab}button,input{font:inherit;color:inherit;border:1px solid #51496c;border-radius:12px;padding:11px 16px;background:#211e37}button{cursor:pointer}button:hover{border-color:#ffe2aa}input{width:166px;background:#100f21}#create,#reset{background:#e6ceff;color:#221036;font-weight:600}section{margin:14px 0}small,#status{color:#bcb6d8}#grid{position:relative;display:grid;grid-template:1fr 1fr/1fr 1fr;gap:12px;height:clamp(340px,64vh,720px);margin:16px 0}
-article{position:relative;border-radius:20px;overflow:hidden;background:radial-gradient(circle,#211d38,#111123);border:1px solid #393553;display:grid;place-items:center;color:#a59ec4}article.target{outline:2px solid #ffb76f;outline-offset:2px}article.mine{border-color:#80eddd}article.shield{box-shadow:0 0 16px #58dafa;border-color:cyan}article.out{opacity:.45}img,canvas{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}img{object-fit:cover;transform:scaleX(-1)}img:not([src]){display:none}b{position:absolute;bottom:12px;left:14px;color:white;background:#09091bd9;padding:8px 12px;border-radius:10px}i{display:block;background:#77ebc8;height:4px;margin-top:5px;border-radius:8px}footer button{flex:1;font-weight:600}#fire{color:#ffaf71}#ice{color:#9adcff}#guard{color:#c8a6ff}#room{letter-spacing:3px;color:#80eddd}#status{margin:10px 0} [hidden]{display:none}
-@media(max-width:680px){body{font-size:14px}h1{font-size:24px}button,input{padding:9px;font-size:14px}header,footer,section{gap:6px}#grid{height:48svh;gap:7px;margin:10px 0}article{border-radius:12px;text-align:center}b{font-size:11px;left:4px;bottom:5px;padding:5px}footer button{min-width:28%;font-size:13px}#code{width:110px;font-size:16px}}
-</style><main><header><h1>✧ Magic Duel</h1><strong id="room"></strong><button id="camera">Увімкнути камеру</button><button hidden id="invite">Копіювати запрошення</button><button hidden id="leave">Вийти</button></header>
-<section id="login"><button id="create">Створити кімнату</button><small>або</small><input id="code" maxlength="6" placeholder="Код кімнати"><button id="join">Приєднатися</button></section>
-<section><span id="info">Створіть кімнату або введіть код</span><button hidden id="reset">Реванш</button></section>
-<div id="grid"><canvas id="fx"></canvas></div>
-<footer><button id="fire">✦ Вогонь · кулак</button><button id="ice">❄ Лід · два пальці V</button><button id="guard">◇ Щит · долоня</button></footer>
-<div id="status">Камера вимкнена · можна грати кнопками</div><small>Натисніть на суперника для вибору цілі. Утримуйте жест, потім опустіть руку.</small>
-<video hidden muted playsinline></video></main><script type="module" src="./game.js"></script></html>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100b21">
+<title>Magic Duel · Зал дуэлей</title>
+<link rel="stylesheet" href="./duel.css">
+</head>
+<body>
+<div id="stars" aria-hidden="true"></div>
+<main>
+<header>
+ <div class="brand"><svg viewBox="0 0 56 56" fill="none" stroke="currentColor" aria-hidden="true"><path d="M28 2 47 28 28 54 9 28Z M28 9 43 33 13 33Z"/><circle cx="28" cy="28" r="19"/><path fill="currentColor" d="M28 12Q29 27 48 28Q29 29 28 44Q27 29 8 28Q27 27 28 12"/></svg>Magic Duel</div>
+ <button id="openBook" class="quiet"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15"/></svg>Гримуар <em>103</em></button>
+ <button id="help" aria-label="Как играть">?</button>
+</header>
+<div id="lobby">
+ <section class="hero">
+  <img class="art" alt="" src="./grimoire.png">
+  <div class="intro">
+   <div class="eyebrow">✦　Видеодуэль　 •　 2–4 игрока</div>
+   <h1>Зал дуэлей</h1>
+   <p>Выбери заклинания и сразись с друзьями.<br>Колдуй жестами рук или нажатием кнопок.</p>
+   <div class="actions"><button class="primary" id="create">Создать комнату</button><button id="train">Тренировка</button></div>
+   <form id="enter"><input id="code" maxlength="6" autocomplete="off" placeholder="Код комнаты" aria-label="Код комнаты"><button id="join">Войти <span>→</span></button></form>
+   <div id="notice" role="status"></div>
+  </div>
+ </section>
+</div>
+<section id="battle" hidden>
+ <div class="toolbar"><div id="roomLabel">Код комнаты <strong id="room"></strong></div><button class="primary" id="invite">Пригласить</button><button id="camera">Включить камеру</button><button id="leave">Выйти</button></div>
+ <div class="line"><span id="info"></span><span id="event"></span><button id="reset" hidden>Реванш</button></div>
+ <div id="grid"><canvas id="fx"></canvas></div>
+ <div id="status"></div>
+</section>
+<div class="topline"><h2 id="setTitle">Мои заклинания</h2><div class="rule"></div><button id="change" class="quiet">Изменить набор　↗</button></div>
+<div id="deck"></div>
+<div id="tip">Выбери карту, чтобы назначить заклинание на жест</div>
+<video hidden muted playsinline></video>
+</main>
+<dialog id="library">
+ <div class="dialoghead"><div><div class="eyebrow">✦　10 школ магии</div><h2>Гримуар</h2></div><button class="close" aria-label="Закрыть">×</button></div>
+ <div class="filter"><input id="search" type="search" placeholder="Поиск заклинания" aria-label="Поиск заклинания"><select id="school" aria-label="Школа магии"><option value="">Все школы</option></select><span id="total"></span></div>
+ <div class="librarybody"><div id="list"></div><aside><div id="detail"></div><div class="label">Назначить на жест</div><div id="assign"></div></aside></div>
+</dialog>
+<dialog id="guide"><div class="dialoghead"><h2>Как играть</h2><button class="close" aria-label="Закрыть">×</button></div>
+<p><b>Один игрок запускает сервер</b> на ПК через Magic Duel.cmd и создаёт комнату в открывшейся вкладке. Код появится вверху. Нажми «Пригласить» и отправь ссылку друзьям. Они откроют её и нажмут «Войти». Одного кода без ссылки сервера недостаточно.</p>
+<p><b>Выбери три заклинания</b> в гримуаре. Нажми на камеру цели, затем на карту или клавишу 1, 2, 3. Чтобы играть жестами, включи камеру, покажи жест на полсекунды и опусти руку. Видео увидят все в комнате.</p>
+<p><b>У каждого 100 HP.</b> Щит блокирует удар, усиление добавляет урон следующей атаке. После заклинания подожди, пока восстановится весь набор. Побеждает последний выживший.</p>
+<p>Попробуй тренировку с автоматическим соперником без сервера. В бою гримуар не ставит игру на паузу.</p></dialog>
+<script type="module" src="./game.js"></script>
+</body></html>
